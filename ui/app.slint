@@ -1,0 +1,187 @@
+import { Button, CheckBox, LineEdit, ListView, ScrollView, VerticalBox, HorizontalBox } from "std-widgets.slint";
+
+export struct ResultRow {
+    kind: string,
+    file_name: string,
+    relative_path: string,
+    line_number: int,
+    text: string,
+    absolute_path: string,
+}
+
+export component FastFind inherits Window {
+    title: "FastFind";
+    width: 1280px;
+    height: 760px;
+    background: #0D141A;
+
+    in-out property <bool> theme_dark;
+    in-out property <string> workspace_label: "No folder open";
+    in-out property <string> index_status: "Not indexed";
+    in-out property <string> status: "Ready";
+    in-out property <string> search_duration: "0 ms";
+    in-out property <int> match_count: 0;
+    in-out property <int> file_count: 0;
+    in-out property <[ResultRow]> results;
+    in-out property <string> viewer_path: "Select a matching line";
+    in-out property <int> viewer_line: 1;
+    in-out property <string> viewer_text;
+    in-out property <bool> case_sensitive;
+    in-out property <bool> whole_word;
+    in-out property <bool> regex_search;
+
+    callback open_folder();
+    callback open_settings();
+    callback search_changed(string);
+    callback result_clicked(ResultRow);
+    callback copy_path();
+    callback open_external();
+    callback reveal_file();
+    callback previous_match();
+    callback next_match();
+    callback case_sensitive_changed(bool);
+    callback whole_word_changed(bool);
+    callback regex_changed(bool);
+
+    VerticalLayout {
+        // Top navigation
+        Rectangle {
+            height: 56px;
+            background: #111A22;
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 18px;
+                spacing: 14px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text { text: "FastFind"; color: #E7EEF5; font-size: 20px; font-weight: 700; vertical-alignment: center; }
+                    Rectangle { width: 1px; height: 24px; background: #61758A; }
+                    Text { text: root.workspace_label; color: #61758A; font-size: 13px; vertical-alignment: center; overflow: elide; }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button { text: "Open Folder"; clicked => { root.open-folder(); } }
+                    Button { text: "Settings"; clicked => { root.open-settings(); } }
+                }
+            }
+        }
+
+        // Search panel
+        Rectangle {
+            height: 92px;
+            background: #0D141A;
+            HorizontalLayout {
+                padding: 14px;
+                spacing: 10px;
+                search := LineEdit {
+                    placeholder-text: "Search in project...";
+                    edited(text) => { root.search-changed(text); }
+                }
+                CheckBox { text: "Aa"; checked: root.case_sensitive; toggled => { root.case_sensitive = self.checked; root.case-sensitive-changed(self.checked); } }
+                CheckBox { text: "Word"; checked: root.whole_word; toggled => { root.whole_word = self.checked; root.whole-word-changed(self.checked); } }
+                CheckBox { text: ".*"; checked: root.regex_search; toggled => { root.regex_search = self.checked; root.regex-changed(self.checked); } }
+            }
+        }
+
+        // Main resizable work area
+        HorizontalLayout {
+            // Results
+            Rectangle {
+                width: 44%;
+                background: #111A22;
+                VerticalLayout {
+                    Rectangle {
+                        height: 42px;
+                        background: #1A2734;
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            Text { text: root.match_count + " matches in " + root.file_count + " files"; color: #C2CED8; font-size: 12px; vertical-alignment: center; }
+                        }
+                    }
+                    ListView {
+                        for row[index] in root.results: Rectangle {
+                            height: row.kind == "file" ? 40px : 30px;
+                            background: row.kind == "file" ? #1A2734 : (index == 0 ? #111A22 : transparent);
+                            TouchArea {
+                                clicked => { root.result-clicked(row); }
+                                HorizontalLayout {
+                                    padding-left: row.kind == "file" ? 10px : 24px;
+                                    padding-right: 10px;
+                                    spacing: 8px;
+                                    Text {
+                                        text: row.kind == "file" ? row.file_name : row.line_number;
+                                        color: row.kind == "file" ? #E7EEF5 : #61758A;
+                                        font-size: row.kind == "file" ? 12px : 11px;
+                                        vertical-alignment: center;
+                                        width: row.kind == "file" ? 160px : 42px;
+                                    }
+                                    Text {
+                                        text: row.kind == "file" ? row.relative_path + "  ·  " + row.text : row.text;
+                                        color: row.kind == "file" ? #61758A : #C2CED8;
+                                        font-size: 12px;
+                                        font-family: "monospace";
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Divider
+            Rectangle { width: 1px; background: #61758A; }
+
+            // Viewer
+            Rectangle {
+                background: #0D141A;
+                VerticalLayout {
+                    Rectangle {
+                        height: 42px;
+                        background: #1A2734;
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            spacing: 8px;
+                            Text { text: root.viewer_path; color: #C2CED8; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                            Rectangle { horizontal-stretch: 1; }
+                            Button { text: "Copy"; clicked => { root.copy-path(); } }
+                            Button { text: "Open"; clicked => { root.open-external(); } }
+                            Button { text: "Reveal"; clicked => { root.reveal-file(); } }
+                        }
+                    }
+                    ScrollView {
+                        Text {
+                            x: 12px;
+                            y: 12px;
+                            text: root.viewer_text;
+                            color: #C2CED8;
+                            font-size: 13px;
+                            font-family: "monospace";
+                            vertical-stretch: 1;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Status bar
+        Rectangle {
+            height: 28px;
+            background: #111A22;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 16px;
+                Text { text: root.status; color: #61758A; font-size: 11px; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; }
+                Text { text: root.index_status; color: #61758A; font-size: 11px; vertical-alignment: center; }
+                Text { text: root.search_duration; color: #61758A; font-size: 11px; vertical-alignment: center; }
+            }
+        }
+    }
+}
